@@ -1,0 +1,337 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// --- Enums ---
+
+enum UserRole {
+  aspirant
+  recruiter
+}
+
+enum ContractType {
+  CDI
+  CDD
+  freelance
+  interim
+  stage
+}
+
+enum JobState {
+  draft
+  published
+  filled
+  archived
+}
+
+enum LanguageLevel {
+  none
+  basic
+  intermediate
+  fluent
+  native
+}
+
+enum SkillXp {
+  junior
+  intermediate
+  senior
+  expert
+}
+
+enum Language {
+  french
+  english
+  spanish
+  german
+  italian
+  chinese
+  other
+}
+
+// --- Models ---
+
+model User {
+  id                     String     @id @default(uuid())
+  bubbleId               String?    @unique
+  email                  String     @unique
+  googleId               String?    @unique
+  role                   UserRole   @default(aspirant)
+  firstName              String     @default("")
+  name                   String     @default("")
+  phone                  String?
+  internationalPhone     String?
+  address                Json?
+  salaryRange            String?
+  dailyRate              Float?
+  resumeUrl              String?
+  availability           String?
+  availabilityDate       DateTime?
+  priorNotice            String?
+  isAvailableNow         Boolean    @default(false)
+  isAvailableFromDate    Boolean    @default(false)
+  isAvailablePriorNotice Boolean    @default(false)
+  isFullRemote           Boolean    @default(false)
+  isPartialRemote        Boolean    @default(false)
+  isAnywhere             Boolean    @default(false)
+  isEta30Min             Boolean    @default(false)
+  isEta60Min             Boolean    @default(false)
+  partialRemoteEta       Int?
+  isQcmValid             Boolean    @default(false)
+  isQcmChecked           Boolean    @default(false)
+  isQcmAvailabilityOk    Boolean    @default(false)
+  isQcmContractsOk       Boolean    @default(false)
+  isQcmRemoteTravelTimeOk Boolean  @default(false)
+  isQcmValuesOk          Boolean    @default(false)
+  isQcmPositionSectorInfo Boolean   @default(false)
+  isQcmXpOk              Boolean    @default(false)
+  isMatchingInProgress   Boolean    @default(false)
+  isPhoneVerified        Boolean    @default(false)
+  isEmailNotif           Boolean    @default(false)
+  isSmsNotif             Boolean    @default(false)
+  contracts              ContractType[]
+  managementXp           String?
+  likedXp                String?
+  values                 String[]
+  affirmations           String[]
+  noSectors              String[]
+  noPositions            String[]
+  otherSectors           String[]
+  otherPositions         String[]
+
+  // Google Calendar
+  googleCalendarRefreshToken String?
+  googleCalendarConnected    Boolean @default(false)
+  googleCalendarEmail        String?
+
+  // Relations
+  organizationId          String?
+  organization            Organization? @relation(fields: [organizationId], references: [id])
+  languages               UserLanguage[]
+  skills                  UserSkill[]
+  experiences             UserExperience[]
+  ownedJobs               Job[]           @relation("JobOwner")
+  matchesAsAspirant       Match[]         @relation("MatchAspirant")
+  availabilities          RecruiterAvailability[]
+  appointmentsAsAspirant  Appointment[]   @relation("AppointmentAspirant")
+  appointmentsAsRecruiter Appointment[]   @relation("AppointmentRecruiter")
+  delegatedJobsFrom       Job[]           @relation("DelegatedFrom")
+  delegatedJobsTo         Job[]           @relation("DelegatedTo")
+  transferredJobsFrom     Job[]           @relation("TransferredFrom")
+  transferredJobsTo       Job[]           @relation("TransferredTo")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("users")
+}
+
+model UserLanguage {
+  id       String        @id @default(uuid())
+  userId   String
+  user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  language Language
+  isUsed   Boolean       @default(false)
+  level    LanguageLevel @default(none)
+
+  @@unique([userId, language])
+  @@map("user_languages")
+}
+
+model UserSkill {
+  id       String  @id @default(uuid())
+  bubbleId String? @unique
+  userId   String
+  user     User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skill    String
+  isDaily  Boolean @default(false)
+
+  createdAt DateTime @default(now())
+
+  @@map("user_skills")
+}
+
+model UserExperience {
+  id                   String  @id @default(uuid())
+  bubbleId             String? @unique
+  userId               String
+  user                 User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  position             String  @default("")
+  positionId           String?
+  sector               String  @default("")
+  sectorGroup          String  @default("")
+  isMore5YearsPosition Boolean @default(false)
+  isMore5YearsSector   Boolean @default(false)
+  isOpenInPosition     Boolean @default(false)
+  isOpenInSector       Boolean @default(false)
+
+  createdAt DateTime @default(now())
+
+  @@map("user_experiences")
+}
+
+model Organization {
+  id       String  @id @default(uuid())
+  bubbleId String? @unique
+  name     String  @default("")
+  users    User[]
+
+  createdAt DateTime @default(now())
+
+  @@map("organizations")
+}
+
+model Job {
+  id                         String       @id @default(uuid())
+  bubbleId                   String?      @unique
+  ownerId                    String
+  owner                      User         @relation("JobOwner", fields: [ownerId], references: [id])
+  position                   String       @default("")
+  salary                     Int?
+  dailyRate                  Float?
+  address                    Json?
+  contract                   ContractType?
+  state                      JobState     @default(draft)
+  isPublished                Boolean      @default(false)
+  isFilled                   Boolean      @default(false)
+  isFormOk                   Boolean      @default(false)
+  isPrerequisiteOk           Boolean      @default(false)
+  isXpOk                     Boolean      @default(false)
+  isValuesOk                 Boolean      @default(false)
+  isModalityOk               Boolean      @default(false)
+  isContractSalaryOk         Boolean      @default(false)
+  isMatchingInProgress       Boolean      @default(false)
+  isFullRemote               Boolean      @default(false)
+  isPartialRemote            Boolean      @default(false)
+  isFullOnsite               Boolean      @default(false)
+  isStartDateFlexible        Boolean      @default(false)
+  startDate                  DateTime?
+  numberOfPositions          Int          @default(1)
+  numberPersonToSee          Int          @default(5)
+  nbPositionFilled           Int          @default(0)
+  nbPositionFilledViaBemywork Int         @default(0)
+  percentageSkills           Float?
+  companyType                String?
+  disponibilityType          String?
+  interviewDuration          Int          @default(30) // minutes
+  calendlyLink               String?
+  positionFamily             String?
+  sector                     String?
+  sectorGroup                String?
+  sectors                    String[]
+  values                     String[]
+  isXpPositionMore5YearsNeeded Boolean    @default(false)
+  isXpSectorMore5YearsNeeded   Boolean    @default(false)
+  isExecutive                Boolean      @default(false)
+
+  // Delegation
+  isDelegated     Boolean @default(false)
+  delegatedFromId String?
+  delegatedFrom   User?   @relation("DelegatedFrom", fields: [delegatedFromId], references: [id])
+  delegatedToId   String?
+  delegatedTo     User?   @relation("DelegatedTo", fields: [delegatedToId], references: [id])
+
+  // Transfer
+  isTransferred     Boolean @default(false)
+  transferredFromId String?
+  transferredFrom   User?   @relation("TransferredFrom", fields: [transferredFromId], references: [id])
+  transferredToId   String?
+  transferredTo     User?   @relation("TransferredTo", fields: [transferredToId], references: [id])
+
+  // Relations
+  languages    JobLanguage[]
+  skills       JobSkill[]
+  matches      Match[]
+  appointments Appointment[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("jobs")
+}
+
+model JobLanguage {
+  id       String        @id @default(uuid())
+  jobId    String
+  job      Job           @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  language Language
+  isUsed   Boolean       @default(false)
+  level    LanguageLevel @default(none)
+
+  @@unique([jobId, language])
+  @@map("job_languages")
+}
+
+model JobSkill {
+  id       String  @id @default(uuid())
+  bubbleId String? @unique
+  jobId    String
+  job      Job     @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  skill    String  @default("")
+  xp       SkillXp @default(junior)
+
+  createdAt DateTime @default(now())
+
+  @@map("job_skills")
+}
+
+model RecruiterAvailability {
+  id          String   @id @default(uuid())
+  recruiterId String
+  recruiter   User     @relation(fields: [recruiterId], references: [id], onDelete: Cascade)
+  date        String   // "2026-04-07"
+  startTime   String   // "09:00"
+  endTime     String   // "09:30"
+
+  createdAt DateTime @default(now())
+
+  @@unique([recruiterId, date, startTime])
+  @@map("recruiter_availabilities")
+}
+
+model Match {
+  id         String  @id @default(uuid())
+  bubbleId   String? @unique
+  aspirantId String
+  aspirant   User    @relation("MatchAspirant", fields: [aspirantId], references: [id])
+  jobId      String
+  job        Job     @relation(fields: [jobId], references: [id])
+
+  createdAt DateTime @default(now())
+
+  @@unique([aspirantId, jobId])
+  @@map("matches")
+}
+
+model Appointment {
+  id             String    @id @default(uuid())
+  bubbleId       String?   @unique
+  aspirantId     String
+  aspirant       User      @relation("AppointmentAspirant", fields: [aspirantId], references: [id])
+  recruiterId    String
+  recruiter      User      @relation("AppointmentRecruiter", fields: [recruiterId], references: [id])
+  jobId          String
+  job            Job       @relation(fields: [jobId], references: [id])
+  calendlyUri    String?
+  startTime      DateTime?
+  timezone       String?
+  status         String?
+  joinUrl        String?
+  locationType   String?
+  locationStatus String?
+  location       String?
+  cancelUrl      String?
+  rescheduleUrl  String?
+  googleEventId  String?
+  googleMeetUrl  String?
+  duration       Int?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("appointments")
+}
